@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.openai.com https://api.anthropic.com; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Ortak</title>
+<meta name="description" content="ChatGPT ve Claude'u tek sohbette birleştiren PWA">
+<meta name="theme-color" content="#0e0f12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ortak">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="favicon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <button id="btnMenu" class="icon" aria-label="Sohbetler">☰</button>
+    <div class="brand"><img src="icon-192.png" alt=""><span id="convTitle">Ortak</span></div>
+    <button id="btnSettings" class="icon" aria-label="Ayarlar">⚙</button>
+  </header>
+
+  <nav class="modes" role="tablist">
+    <button data-mode="gpt" role="tab">ChatGPT</button>
+    <button data-mode="claude" role="tab">Claude</button>
+    <button data-mode="duo" role="tab">Beraber</button>
+    <button data-mode="free" role="tab">Ücretsiz</button>
+  </nav>
+
+  <div class="models">
+    <label class="msel gpt"><span>GPT</span><select id="selGpt"></select></label>
+    <label class="msel claude"><span>Claude</span><select id="selClaude"></select></label>
+    <button id="btnFirst" class="chip" title="Beraber modunda ilk yanıtlayan">İlk: ChatGPT ⇄</button>
+  </div>
+
+  <div id="meter" class="meter"></div>
+
+  <main id="msgs" aria-live="polite"></main>
+
+  <form id="composer" autocomplete="off">
+    <div id="hint" class="hint"></div>
+    <div class="row">
+      <textarea id="input" rows="1" placeholder="Mesaj yaz…" enterkeyhint="send"></textarea>
+      <button id="btnSend" type="submit" class="send" aria-label="Gönder">➤</button>
+    </div>
+  </form>
+</div>
+
+<aside id="drawer" class="drawer" hidden>
+  <div class="dhead"><b>Sohbetler</b><button class="icon" data-close>✕</button></div>
+  <button id="btnNew" class="primary wide">+ Yeni sohbet</button>
+  <ul id="convList"></ul>
+</aside>
+
+<section id="settings" class="sheet" hidden>
+  <div class="dhead"><b>Ayarlar</b><button class="icon" data-close>✕</button></div>
+  <div class="sbody">
+    <div class="api">
+    <h3>Hesap bağlantıları</h3>
+    <p class="note">ChatGPT Plus ve Claude üyelikleri bu tür bir web uygulamasına resmî olarak bağlanamıyor (ayrıntı en altta). Bağlantı, her iki şirketin resmî <b>API anahtarı</b> ile yapılıyor. Anahtarlar yalnızca bu cihazda saklanır ve sadece api.openai.com / api.anthropic.com adreslerine gönderilir.</p>
+
+    <div class="card">
+      <div class="ctitle"><span class="dot gpt"></span>ChatGPT (OpenAI)</div>
+      <input id="keyGpt" type="password" placeholder="sk-…" autocomplete="off" spellcheck="false">
+      <div class="btns"><button id="testGpt" type="button">Bağla ve test et</button><button id="clrGpt" type="button" class="ghost">Kaldır</button></div>
+      <div id="stGpt" class="status"></div>
+      <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">Anahtar al: platform.openai.com/api-keys</a>
+    </div>
+
+    <div class="card">
+      <div class="ctitle"><span class="dot claude"></span>Claude (Anthropic)</div>
+      <input id="keyClaude" type="password" placeholder="sk-ant-…" autocomplete="off" spellcheck="false">
+      <div class="btns"><button id="testClaude" type="button">Bağla ve test et</button><button id="clrClaude" type="button" class="ghost">Kaldır</button></div>
+      <div id="stClaude" class="status"></div>
+      <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">Anahtar al: console.anthropic.com/settings/keys</a>
+    </div>
+
+    </div>
+    <h3>Ücretsiz mod (API'siz)</h3>
+    <div class="card">
+      <p class="note">Mesaj kopyalanır ve Claude / ChatGPT uygulamasında yazılı açılır. İstersen belirli bir sohbetin linkini gir (sohbette Paylaş değil, tarayıcıdaki adres: claude.ai/chat/… veya chatgpt.com/c/…). Var olan sohbete gönderme her cihazda çalışmayabilir; çalışmazsa metin panoda olur, yapıştırırsın.</p>
+      <input id="tgtClaude" type="url" placeholder="Claude sohbet linki (isteğe bağlı)" autocomplete="off">
+      <input id="tgtGpt" type="url" placeholder="ChatGPT sohbet linki (isteğe bağlı)" autocomplete="off">
+    </div>
+
+    <div class="api">
+    <h3>Güvenlik</h3>
+    <div class="card">
+      <p class="note" id="pinState"></p>
+      <input id="pinNew" type="password" inputmode="numeric" placeholder="Yeni PIN (en az 4 hane)" autocomplete="new-password">
+      <div class="btns"><button id="pinSet" type="button">PIN ile şifrele</button><button id="pinOff" type="button" class="ghost">PIN'i kaldır</button><button id="lockNow" type="button" class="ghost">Şimdi kilitle</button></div>
+    </div>
+
+    <h3>Token tasarrufu</h3>
+    <div class="card grid2">
+      <label>Yanıt başına en fazla token<input id="maxTok" type="number" min="256" max="32000" step="256"></label>
+      <label>Gönderilen geçmiş mesaj sayısı<input id="histLim" type="number" min="0" max="60"></label>
+      <label>OpenAI akıl yürütme<select id="effort"><option value="">Model varsayılanı</option><option value="minimal">Minimal</option><option value="low">Düşük</option><option value="medium">Orta</option><option value="high">Yüksek</option></select></label>
+      <label>Beraber: ek tur düğmesi<select id="extraRound"><option value="1">Göster (onayla +1 çağrı)</option><option value="0">Gizle</option></select></label>
+    </div>
+
+    <h3>Sistem talimatı</h3>
+    <textarea id="sysPrompt" rows="4"></textarea>
+    </div>
+
+    <h3>Veri</h3>
+    <div class="btns wrap"><button id="exportBtn" type="button">Geçmişi dışa aktar</button><label class="filebtn">İçe aktar<input id="importFile" type="file" accept="application/json"></label><button id="wipeBtn" type="button" class="danger">Tüm verileri sil</button></div>
+
+    <div class="api">
+    <h3>Neden üyelikle giriş yok?</h3>
+    <p class="note"><b>Claude:</b> Anthropic, Free/Pro/Max üyeliklerinin OAuth girişini yalnızca Claude.ai ve Claude Code için izinli tutuyor; üçüncü taraf uygulamalarda kullanımı kullanım şartlarına aykırı ve sunucu tarafında engelleniyor.<br><b>ChatGPT:</b> OpenAI'ın “Sign in with ChatGPT” özelliği Plus aboneliğinin başka uygulamalarda kullanılmasına izin veriyor, ancak açık kaynak akışı yalnızca bilgisayarda çalışan yerel uygulamalar (127.0.0.1 dönüş adresi) için; internette yayınlanan uygulamalar OpenAI'ın onaylı ortak programına başvurmak zorunda. Bu uygulama henüz o programda değil.</p>
+    </div>
+    <p class="note small">Ortak v2 · Sunucu yok, istekler doğrudan telefonundan API'ye gider.</p>
+  </div>
+</section>
+
+<div id="lock" class="lock" hidden>
+  <img src="icon-192.png" alt="">
+  <p>Anahtarlar PIN ile şifreli</p>
+  <input id="pinIn" type="password" inputmode="numeric" placeholder="PIN" autocomplete="current-password">
+  <button id="pinGo" class="primary">Kilidi aç</button>
+  <div id="pinErr" class="status"></div>
+  <button id="pinSkip" class="ghost">Kilitli devam et</button>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
